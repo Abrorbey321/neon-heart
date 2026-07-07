@@ -4,92 +4,215 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Neon Heart Lines</title>
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Poppins:wght@300;600&display=swap" rel="stylesheet">
   <style>
-    body {
+    * { box-sizing: border-box; }
+
+    html, body {
       margin: 0;
-      background: #000;
+      padding: 0;
+      background: radial-gradient(circle at center, #1a0011 0%, #000 70%);
       display: flex;
       justify-content: center;
       align-items: center;
       height: 100vh;
       overflow: hidden;
+      cursor: default;
     }
+
     canvas {
       display: block;
     }
+
     .text {
       position: absolute;
-      color: white;
-      font-size: 2.5rem;
-      font-family: "Poppins", sans-serif;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      color: #fff;
+      font-size: clamp(1.8rem, 6vw, 3.5rem);
+      font-family: "Dancing Script", cursive;
+      font-weight: 700;
       text-align: center;
+      letter-spacing: 2px;
+      pointer-events: none;
+      user-select: none;
+      animation: pulseText 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulseText {
+      0%, 100% {
+        transform: translate(-50%, -50%) scale(1);
+        text-shadow:
+          0 0 8px #fff,
+          0 0 18px #ff2d95,
+          0 0 34px #ff2d95,
+          0 0 50px #ff2d95;
+      }
+      50% {
+        transform: translate(-50%, -50%) scale(1.08);
+        text-shadow:
+          0 0 12px #fff,
+          0 0 28px #ff5eb0,
+          0 0 55px #ff2d95,
+          0 0 80px #ff2d95;
+      }
+    }
+
+    .subtitle {
+      position: absolute;
+      left: 50%;
+      bottom: 8%;
+      transform: translateX(-50%);
+      color: rgba(255,255,255,0.55);
+      font-family: "Poppins", sans-serif;
+      font-weight: 300;
+      font-size: clamp(0.7rem, 2vw, 1rem);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      pointer-events: none;
+      user-select: none;
     }
   </style>
 </head>
 <body>
-  <div class="text">I love you</div>
   <canvas id="canvas"></canvas>
+  <div class="text">I love you</div>
+  <div class="subtitle">forever &amp; always</div>
 
   <script>
     const canvas = document.getElementById("canvas");
     const ctx = canvas.getContext("2d");
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
 
-    let t1 = 0;
-    let t2 = Math.PI; // ikkinchi chiziq qarama-qarshi joydan boshlanadi
+    let W, H, scale;
 
-    function heartPoint(t) {
-      let x = 16 * Math.pow(Math.sin(t), 3);
-      let y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-      return { x: x * 15, y: y * 15 };
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      // Yurakni ekran o'lchamiga moslab kattalashtiramiz
+      scale = Math.min(W, H) / 45;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // Yurak parametrik tenglamasi
+    function heartPoint(t, s) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      return { x: x * s, y: y * s };
     }
 
-    function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.save();
-      ctx.translate(canvas.width / 2, canvas.height / 2);
+    // ---- Zarrachalar (particles) ----
+    const particles = [];
+    function spawnParticle(x, y, color) {
+      particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: (Math.random() - 0.5) * 1.2 - 0.4,
+        life: 1,
+        size: Math.random() * 2.5 + 1,
+        color
+      });
+    }
 
-      // Yurak konturini yumshoq kul rang bilan chizamiz
+    function updateParticles() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.01;
+        p.life -= 0.012;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function drawParticles() {
+      for (const p of particles) {
+        ctx.beginPath();
+        ctx.globalAlpha = Math.max(p.life, 0);
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = p.color;
+        ctx.fillStyle = p.color;
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    let t1 = 0;
+    let t2 = Math.PI;
+    let beat = 0;
+
+    const trailColors = ["#ff2d95", "#00e5ff", "#c04bff"];
+
+    function draw() {
+      // Ortni to'liq tozalamasdan, iz qoldiramiz (motion blur effekti)
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "rgba(0,0,0,0.18)";
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+
+      // Urib turish (beating) effekti — yurak biroz kattalashib-kichrayadi
+      beat += 0.08;
+      const pulse = 1 + Math.sin(beat) * 0.05;
+      ctx.scale(pulse, pulse);
+
+      ctx.globalCompositeOperation = "lighter";
+
+      // Yurak konturi (xira porlash)
       ctx.beginPath();
-      ctx.strokeStyle = "rgba(255,255,255,0.05)";
+      ctx.shadowBlur = 25;
+      ctx.shadowColor = "#ff2d95";
+      ctx.strokeStyle = "rgba(255,45,149,0.15)";
       ctx.lineWidth = 2;
-      for (let t = 0; t <= Math.PI * 2; t += 0.01) {
-        let p = heartPoint(t);
+      for (let t = 0; t <= Math.PI * 2; t += 0.02) {
+        const p = heartPoint(t, scale);
         if (t === 0) ctx.moveTo(p.x, p.y);
         else ctx.lineTo(p.x, p.y);
       }
+      ctx.closePath();
       ctx.stroke();
 
-      // 1-neon chiziq (pushti)
-      ctx.beginPath();
-      ctx.shadowBlur = 20;
-      ctx.shadowColor = "deeppink";
-      ctx.strokeStyle = "deeppink";
-      ctx.lineWidth = 6;
-      for (let i = 0; i < 0.8; i += 0.01) {
-        let p = heartPoint((t1 + i) % (Math.PI * 2));
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      }
-      ctx.stroke();
+      // Aylanuvchi neon izlar
+      const trails = [
+        { t: t1, color: trailColors[0] },
+        { t: t2, color: trailColors[1] },
+        { t: t1 + Math.PI / 2, color: trailColors[2] }
+      ];
 
-      // 2-neon chiziq (ko‘k)
-      ctx.beginPath();
-      ctx.shadowBlur = 20;
-      ctx.shadowColor = "deepskyblue";
-      ctx.strokeStyle = "deepskyblue";
-      ctx.lineWidth = 6;
-      for (let i = 0; i < 0.8; i += 0.01) {
-        let p = heartPoint((t2 + i) % (Math.PI * 2));
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
+      for (const tr of trails) {
+        ctx.beginPath();
+        ctx.shadowBlur = 30;
+        ctx.shadowColor = tr.color;
+        ctx.strokeStyle = tr.color;
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        let head = null;
+        for (let i = 0; i < 0.9; i += 0.01) {
+          const p = heartPoint((tr.t + i) % (Math.PI * 2), scale);
+          if (i === 0) { ctx.moveTo(p.x, p.y); head = p; }
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+
+        // Iz boshidan zarracha chiqaramiz
+        if (head && Math.random() < 0.6) {
+          spawnParticle(W / 2 + head.x * pulse, H / 2 + head.y * pulse, tr.color);
+        }
       }
-      ctx.stroke();
 
       ctx.restore();
 
-      // chiziqlarni oldinga siljitamiz
+      // Zarrachalar (translate qilinmagan koordinatalarda)
+      ctx.globalCompositeOperation = "lighter";
+      updateParticles();
+      drawParticles();
+
+      ctx.shadowBlur = 0;
+      ctx.globalCompositeOperation = "source-over";
+
       t1 += 0.02;
       t2 += 0.02;
 
